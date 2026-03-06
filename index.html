@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Phiên Tòa 8/3</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;1,400&family=Be+Vietnam+Pro:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --gold: #c9a84c;
+    --gold-light: #e8c97a;
+    --cream: #f5efe0;
+    --dark: #0d0b08;
+    --dark2: #1a1610;
+    --dark3: #2a2318;
+    --red: #8b2020;
+    --red-light: #c0392b;
+    --overlay: rgba(10, 8, 5, 0.72);
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    font-family: 'Be Vietnam Pro', sans-serif;
+    background: var(--dark);
+  }
+
+  /* ── BACKGROUND ── */
+  #bg {
+    position: fixed; inset: 0; z-index: 0;
+    background: url('court.png') center center / cover no-repeat;
+  }
+  #bg::after {
+    content: ''; position: absolute; inset: 0;
+    background: linear-gradient(to top, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0.45) 50%, rgba(0,0,0,0.3) 100%);
+  }
+
+  /* ── JUDGE CHARACTER ── */
+  #judge-wrap {
+    position: fixed; left: -6px; bottom: 0; z-index: 10;
+    /* Height-based sizing so full-body PNG never overflows */
+    height: clamp(300px, 82vh, 720px);
+    width: auto;
+    pointer-events: none;
+    transition: opacity 0.5s ease, transform 0.5s ease;
+    /* Subtle entrance from left */
+    transform-origin: bottom left;
+  }
+  #judge-wrap img {
+    height: 100%; width: auto; display: block;
+    filter: drop-shadow(4px 0 28px rgba(0,0,0,0.7))
+            drop-shadow(0 0 20px rgba(201,168,76,0.15));
+    transition: opacity 0.35s ease, transform 0.35s ease;
+  }
+  #judge-wrap.hidden { opacity: 0; transform: translateX(-40px); }
+
+  /* Mobile: smaller judge */
+  @media (max-width: 600px) {
+    #judge-wrap { height: clamp(200px, 55vw, 300px); left: -4px; }
+  }
+
+  /* ── MAIN WRAPPER ── */
+  #app {
+    position: fixed; inset: 0; z-index: 20;
+    display: flex; flex-direction: column;
+    justify-content: flex-end; align-items: center;
+    padding-bottom: clamp(16px, 3vh, 32px);
+  }
+
+  /* ── DIALOGUE / CARD ── */
+  .card {
+    position: relative;
+    background: linear-gradient(135deg, rgba(26,22,16,0.97) 0%, rgba(40,32,20,0.97) 100%);
+    border: 1px solid rgba(201,168,76,0.35);
+    border-radius: 16px;
+    padding: clamp(20px, 3vw, 36px) clamp(20px, 3vw, 40px);
+    width: min(680px, 92vw);
+    box-shadow: 0 0 60px rgba(0,0,0,0.8), 0 0 0 1px rgba(201,168,76,0.1) inset;
+    animation: cardIn 0.4s cubic-bezier(0.34,1.56,0.64,1) both;
+  }
+  @keyframes cardIn {
+    from { opacity: 0; transform: translateY(28px) scale(0.97); }
+    to   { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  .card-corner {
+    position: absolute; width: 18px; height: 18px;
+    border-color: var(--gold); border-style: solid; opacity: 0.6;
+  }
+  .card-corner.tl { top: 10px; left: 10px; border-width: 2px 0 0 2px; border-radius: 4px 0 0 0; }
+  .card-corner.tr { top: 10px; right: 10px; border-width: 2px 2px 0 0; border-radius: 0 4px 0 0; }
+  .card-corner.bl { bottom: 10px; left: 10px; border-width: 0 0 2px 2px; border-radius: 0 0 0 4px; }
+  .card-corner.br { bottom: 10px; right: 10px; border-width: 0 2px 2px 0; border-radius: 0 0 4px 0; }
+
+  .speaker-tag {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: linear-gradient(90deg, var(--gold), var(--gold-light));
+    color: var(--dark); font-weight: 700; font-size: 11px;
+    letter-spacing: 2px; text-transform: uppercase;
+    padding: 4px 14px; border-radius: 20px;
+    margin-bottom: 12px;
+  }
+  .speaker-tag::before { content: '⚖'; font-size: 10px; }
+
+  .dialogue-text {
+    font-size: clamp(14px, 2.2vw, 17px);
+    color: var(--cream); line-height: 1.7; font-weight: 300;
+    margin-bottom: 20px;
+  }
+
+  /* ── CHOICE BUTTONS ── */
+  .choices { display: flex; flex-wrap: wrap; gap: 10px; }
+  .choices.vertical { flex-direction: column; }
+
+  .btn-choice {
+    flex: 1; min-width: 120px;
+    background: linear-gradient(135deg, rgba(201,168,76,0.12), rgba(201,168,76,0.06));
+    border: 1px solid rgba(201,168,76,0.4);
+    color: var(--gold-light); font-family: 'Be Vietnam Pro', sans-serif;
+    font-size: clamp(13px, 1.8vw, 15px); font-weight: 500;
+    padding: 12px 20px; border-radius: 10px; cursor: pointer;
+    transition: all 0.25s ease; text-align: center;
+    letter-spacing: 0.3px;
+  }
+  .btn-choice:hover {
+    background: linear-gradient(135deg, rgba(201,168,76,0.3), rgba(201,168,76,0.15));
+    border-color: var(--gold); color: #fff;
+    transform: translateY(-2px);
+    box-shadow: 0 6px 24px rgba(201,168,76,0.2);
+  }
+  .btn-choice.accept {
+    background: linear-gradient(135deg, rgba(139,32,32,0.4), rgba(192,57,43,0.25));
+    border-color: rgba(192,57,43,0.6); color: #ffb3b3;
+  }
+  .btn-choice.accept:hover {
+    background: linear-gradient(135deg, rgba(192,57,43,0.7), rgba(139,32,32,0.5));
+    border-color: #e74c3c; color: #fff;
+    box-shadow: 0 6px 24px rgba(192,57,43,0.35);
+  }
+
+  /* ── ESCAPE / NO BUTTON ── */
+  #no-btn {
+    position: fixed; z-index: 50;
+    background: #ffffff;
+    border: 2px solid #c0392b;
+    color: #c0392b; font-family: 'Be Vietnam Pro', sans-serif;
+    font-size: clamp(13px, 1.6vw, 15px); font-weight: 700;
+    padding: 11px 24px; border-radius: 10px; cursor: pointer;
+    transition: left 0.18s cubic-bezier(0.34,1.56,0.64,1),
+                top 0.18s cubic-bezier(0.34,1.56,0.64,1),
+                transform 0.15s ease;
+    white-space: nowrap; pointer-events: auto;
+    user-select: none; -webkit-user-select: none;
+    display: none;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.55), 0 0 0 3px rgba(192,57,43,0.15);
+    letter-spacing: 0.3px;
+  }
+  #no-btn.visible { display: block; }
+  #no-btn.shake {
+    animation: shake 0.4s ease;
+  }
+  @keyframes shake {
+    0%,100% { transform: rotate(0deg) scale(1); }
+    20% { transform: rotate(-6deg) scale(1.05); }
+    40% { transform: rotate(5deg) scale(0.97); }
+    60% { transform: rotate(-4deg) scale(1.03); }
+    80% { transform: rotate(3deg) scale(0.98); }
+  }
+
+  /* ── INTRO SCREEN ── */
+  #intro {
+    position: fixed; inset: 0; z-index: 30;
+    display: flex; align-items: center; justify-content: center;
+    flex-direction: column; gap: 0;
+    padding: 20px;
+  }
+  .intro-card {
+    background: linear-gradient(135deg, rgba(13,11,8,0.96), rgba(30,24,16,0.96));
+    border: 1px solid rgba(201,168,76,0.4);
+    border-radius: 20px; padding: clamp(32px,5vw,56px) clamp(28px,5vw,56px);
+    width: min(560px, 92vw); text-align: center;
+    box-shadow: 0 0 80px rgba(0,0,0,0.9), 0 0 40px rgba(201,168,76,0.08);
+    animation: cardIn 0.6s cubic-bezier(0.34,1.56,0.64,1) both;
+  }
+  .intro-badge {
+    display: inline-block; font-size: 11px; font-weight: 600;
+    letter-spacing: 3px; text-transform: uppercase;
+    color: var(--gold); border: 1px solid rgba(201,168,76,0.4);
+    padding: 5px 18px; border-radius: 20px; margin-bottom: 20px;
+  }
+  .intro-title {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(22px, 4vw, 36px);
+    color: var(--cream); line-height: 1.3; margin-bottom: 12px;
+    text-shadow: 0 2px 20px rgba(201,168,76,0.3);
+  }
+  .intro-title span { color: var(--gold); font-style: italic; }
+  .intro-sub {
+    font-size: clamp(13px, 1.8vw, 15px); color: rgba(245,239,224,0.55);
+    font-weight: 300; margin-bottom: 32px; line-height: 1.6;
+  }
+  .divider {
+    width: 60px; height: 1px; background: linear-gradient(90deg, transparent, var(--gold), transparent);
+    margin: 0 auto 28px;
+  }
+  .btn-start {
+    background: linear-gradient(135deg, var(--gold), var(--gold-light));
+    color: var(--dark); border: none; border-radius: 12px;
+    padding: 15px 40px; font-family: 'Be Vietnam Pro', sans-serif;
+    font-size: 15px; font-weight: 700; letter-spacing: 1px;
+    cursor: pointer; transition: all 0.3s ease;
+    box-shadow: 0 4px 24px rgba(201,168,76,0.4);
+  }
+  .btn-start:hover {
+    transform: translateY(-3px) scale(1.03);
+    box-shadow: 0 8px 32px rgba(201,168,76,0.55);
+  }
+  .btn-start:active { transform: translateY(0) scale(0.98); }
+
+  /* ── POPUP ── */
+  .popup-overlay {
+    position: fixed; inset: 0; z-index: 100;
+    background: rgba(0,0,0,0.75); backdrop-filter: blur(4px);
+    display: flex; align-items: center; justify-content: center; padding: 16px;
+    animation: fadeIn 0.3s ease;
+  }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  .popup-box {
+    background: linear-gradient(145deg, #1a1610, #241d12);
+    border: 1px solid rgba(201,168,76,0.5);
+    border-radius: 20px; padding: clamp(24px,4vw,44px);
+    width: min(480px, 94vw); text-align: center; position: relative;
+    box-shadow: 0 0 80px rgba(201,168,76,0.15), 0 20px 60px rgba(0,0,0,0.8);
+    animation: popIn 0.45s cubic-bezier(0.34,1.56,0.64,1) both;
+  }
+  @keyframes popIn {
+    from { opacity: 0; transform: scale(0.85) translateY(20px); }
+    to   { opacity: 1; transform: scale(1) translateY(0); }
+  }
+  .popup-emoji { font-size: 40px; margin-bottom: 10px; display: block; }
+  .popup-title {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(22px, 4vw, 30px); color: var(--gold);
+    margin-bottom: 12px; text-shadow: 0 0 20px rgba(201,168,76,0.4);
+  }
+  .popup-text {
+    font-size: clamp(13px, 1.7vw, 15px); color: rgba(245,239,224,0.7);
+    line-height: 1.7; margin-bottom: 22px; font-weight: 300;
+  }
+  .qr-box {
+    background: white; border-radius: 14px; padding: 12px;
+    display: inline-block; margin-bottom: 22px;
+    box-shadow: 0 0 0 4px rgba(201,168,76,0.3);
+  }
+  .qr-box img { width: 180px; height: 180px; object-fit: contain; display: block; border-radius: 6px; }
+  .qr-placeholder {
+    width: 180px; height: 180px; background: #f8f8f8;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    border-radius: 6px; border: 2px dashed #ccc; gap: 8px;
+    color: #888; font-size: 12px; text-align: center; padding: 10px;
+  }
+  .qr-placeholder .qr-icon { font-size: 48px; }
+  .popup-btn {
+    background: linear-gradient(135deg, var(--gold), var(--gold-light));
+    color: var(--dark); border: none; border-radius: 12px;
+    padding: 14px 32px; font-family: 'Be Vietnam Pro', sans-serif;
+    font-size: 15px; font-weight: 700; cursor: pointer;
+    transition: all 0.3s ease; width: 100%;
+    box-shadow: 0 4px 20px rgba(201,168,76,0.35);
+    margin-bottom: 10px;
+  }
+  .popup-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 28px rgba(201,168,76,0.5); }
+  .popup-btn.secondary {
+    background: transparent; border: 1px solid rgba(201,168,76,0.3);
+    color: rgba(201,168,76,0.6);
+    box-shadow: none; margin-bottom: 0;
+  }
+  .popup-btn.secondary:hover { border-color: var(--gold); color: var(--gold); background: rgba(201,168,76,0.05); }
+
+  /* confetti */
+  .confetti-wrap {
+    position: absolute; inset: 0; overflow: hidden;
+    border-radius: 20px; pointer-events: none;
+  }
+  .confetti-dot {
+    position: absolute; width: 6px; height: 6px;
+    border-radius: 50%; animation: confettiFall linear infinite;
+    opacity: 0;
+  }
+  @keyframes confettiFall {
+    0%   { opacity: 1; transform: translateY(-10px) rotate(0deg); }
+    100% { opacity: 0; transform: translateY(260px) rotate(360deg); }
+  }
+
+  /* hidden util */
+  .hidden { display: none !important; }
+
+  /* ── SCENE TRANSITION ── */
+  #scene-wrap { width: 100%; display: flex; justify-content: center; }
+  #scene-wrap .card { animation: cardIn 0.4s cubic-bezier(0.34,1.56,0.64,1) both; }
+
+  @media (max-width: 520px) {
+    .card { padding: 18px 16px; }
+    .btn-choice { min-width: 100%; flex: unset; }
+    .choices { flex-direction: column; }
+    .qr-box img, .qr-placeholder { width: 150px; height: 150px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Background -->
+<div id="bg"></div>
+
+<!-- Judge -->
+<div id="judge-wrap">
+  <img id="judge-img" src="judge.png" alt="Thẩm phán">
+</div>
+
+<!-- INTRO -->
+<div id="intro">
+  <div class="intro-card">
+    <div class="intro-badge">📋 Phiên tòa đặc biệt</div>
+    <h1 class="intro-title">
+      Chào mừng đến với<br><span>Phiên Tòa 8/3</span>
+    </h1>
+    <p class="intro-sub">Phiên tòa vui nhộn theo phong cách visual novel.<br>Bạn có đủ can đảm để đối mặt với thẩm phán không?</p>
+    <div class="divider"></div>
+    <button class="btn-start" onclick="startGame()">⚖️ Bắt đầu phiên xét xử</button>
+  </div>
+</div>
+
+<!-- MAIN APP -->
+<div id="app" class="hidden">
+  <div id="scene-wrap"></div>
+</div>
+
+<!-- NO / ESCAPE BUTTON (floating, positioned absolutely) -->
+<button id="no-btn" onclick="noButtonClicked()"></button>
+
+<!-- PAYMENT POPUP -->
+<div id="popup-payment" class="popup-overlay hidden">
+  <div class="popup-box">
+    <div class="confetti-wrap" id="confetti1"></div>
+    <span class="popup-emoji">🌸</span>
+    <h2 class="popup-title">Chúc mừng 8/3 💛</h2>
+    <p class="popup-text">
+      Cảm ơn bạn đã đồng ý ủng hộ thân chủ của tôi.<br>
+      Hãy chuyển khoản theo mã QR bên dưới nhé.
+    </p>
+    <div class="qr-box">
+      <img id="qr-payment-img" src="qr-payment.jpg" onerror="this.style.display='none';document.getElementById('qr-payment-placeholder').style.display='flex';" alt="QR chuyển khoản">
+      <div class="qr-placeholder" id="qr-payment-placeholder" style="display:none">
+        <div class="qr-icon">📱</div>
+        <div>Đặt file <strong>qr-payment.jpg</strong> vào cùng thư mục</div>
+      </div>
+    </div>
+    <button class="popup-btn" onclick="showGiftPopup()">✅ Tôi đã chuyển khoản</button>
+  </div>
+</div>
+
+<!-- GIFT POPUP -->
+<div id="popup-gift" class="popup-overlay hidden">
+  <div class="popup-box">
+    <div class="confetti-wrap" id="confetti2"></div>
+    <span class="popup-emoji">🎁</span>
+    <h2 class="popup-title">Cảm ơn bạn! 🥰</h2>
+    <p class="popup-text">
+      Cảm ơn bạn đã ủng hộ thân chủ của tôi.<br>
+      Đây là <strong style="color:var(--gold)">lì xì MoMo</strong> từ thân chủ dành cho bạn:
+    </p>
+    <div class="qr-box">
+      <img id="qr-gift-img" src="qr-gift.png" onerror="this.style.display='none';document.getElementById('qr-gift-placeholder').style.display='flex';" alt="QR lì xì">
+      <div class="qr-placeholder" id="qr-gift-placeholder" style="display:none">
+        <div class="qr-icon">🎀</div>
+        <div>Đặt file <strong>qr-gift.png</strong> vào cùng thư mục</div>
+      </div>
+    </div>
+    <button class="popup-btn" onclick="resetGame()">🔄 Chơi lại</button>
+    <button class="popup-btn secondary" onclick="closeGame()">✕ Đóng phiên tòa</button>
+  </div>
+</div>
+
+<script>
+/* ─────────────────────────────────────────────
+   STATE
+───────────────────────────────────────────── */
+let currentScene = 'intro';
+let selectedRelationship = '';
+let noButtonInterval = null;
+let noButtonMoveTimeout = null;
+let isEscaping = false;
+
+/* ─────────────────────────────────────────────
+   JUDGE EXPRESSIONS
+───────────────────────────────────────────── */
+const judgeAssets = {
+  default:  'judge.png',
+  ask:      'judge1.png',
+  strict:   'judge2.png',
+  happy:    'judge3.png'
+};
+function setJudge(expr) {
+  const img = document.getElementById('judge-img');
+  img.style.opacity = '0';
+  setTimeout(() => {
+    img.src = judgeAssets[expr] || judgeAssets.default;
+    img.style.opacity = '1';
+  }, 200);
+}
+
+/* ─────────────────────────────────────────────
+   CONFETTI
+───────────────────────────────────────────── */
+function spawnConfetti(containerId) {
+  const c = document.getElementById(containerId);
+  c.innerHTML = '';
+  const colors = ['#c9a84c','#e8c97a','#ff9eb5','#ffcce0','#a8e6cf','#fff'];
+  for (let i = 0; i < 22; i++) {
+    const dot = document.createElement('div');
+    dot.className = 'confetti-dot';
+    dot.style.cssText = `
+      left: ${Math.random()*100}%;
+      background: ${colors[Math.floor(Math.random()*colors.length)]};
+      animation-duration: ${1.2+Math.random()*1.5}s;
+      animation-delay: ${Math.random()*0.8}s;
+      width: ${4+Math.random()*5}px;
+      height: ${4+Math.random()*5}px;
+      border-radius: ${Math.random()>0.5?'50%':'2px'};
+    `;
+    c.appendChild(dot);
+  }
+}
+
+/* ─────────────────────────────────────────────
+   RENDER SCENE
+───────────────────────────────────────────── */
+function render(sceneId) {
+  const wrap = document.getElementById('scene-wrap');
+  wrap.innerHTML = '';
+  hideNoButton();
+
+  const scenes = {
+
+    relationshipQuestion: {
+      speaker: 'Thẩm phán',
+      text: 'Xin chào, bạn có quan hệ gì với thân chủ của tôi?',
+      judgeExpr: 'ask',
+      choices: [
+        { label: '👩 Mẹ',        action: () => goTo('loanA', 'me') },
+        { label: '👧 Em gái',    action: () => goTo('loanB', 'emgai') },
+        { label: '👫 Bạn bè',    action: () => goTo('loanB', 'ban') },
+        { label: '💕 Người yêu', action: () => goTo('loanA', 'nguoiyeu') },
+      ]
+    },
+
+    loanA: {
+      speaker: 'Thẩm phán',
+      text: 'Thân chủ của tôi đang cần vay 500k... Bạn có thể cho anh ấy mượn không?',
+      judgeExpr: 'strict',
+      choices: [
+        { label: '💖 Vâng, tôi sẵn sàng!', isAccept: true },
+        { label: '❌ Còn lâu',              isEscape: true,  label_text: 'Còn lâu' },
+      ]
+    },
+
+    loanB: {
+      speaker: 'Thẩm phán',
+      text: 'Thân chủ của tôi đang cần vay 500k... Bạn có thể cho anh ấy mượn không?',
+      judgeExpr: 'strict',
+      choices: [
+        { label: '💖 Tôi sẵn sàng!',  isAccept: true },
+        { label: '🙅 Có cái nịt', isEscape: true, label_text: 'Có cái nịt' },
+      ]
+    }
+  };
+
+  const s = scenes[sceneId];
+  if (!s) return;
+
+  setJudge(s.judgeExpr);
+
+  const card = document.createElement('div');
+  card.className = 'card';
+  card.innerHTML = `
+    <div class="card-corner tl"></div><div class="card-corner tr"></div>
+    <div class="card-corner bl"></div><div class="card-corner br"></div>
+    <div class="speaker-tag">${s.speaker}</div>
+    <p class="dialogue-text">${s.text}</p>
+    <div class="choices" id="choices-wrap"></div>
+  `;
+  wrap.appendChild(card);
+
+  const cWrap = card.querySelector('#choices-wrap');
+
+  s.choices.forEach(ch => {
+    if (ch.isEscape) {
+      // We'll render this as the floating NO button
+      showNoButton(ch.label);
+    } else {
+      const btn = document.createElement('button');
+      btn.className = 'btn-choice' + (ch.isAccept ? ' accept' : '');
+      btn.textContent = ch.label;
+      if (ch.isAccept) {
+        btn.onclick = () => {
+          hideNoButton();
+          setJudge('happy');
+          showPaymentPopup();
+        };
+      } else {
+        btn.onclick = ch.action;
+      }
+      cWrap.appendChild(btn);
+    }
+  });
+}
+
+function goTo(scene, rel) {
+  if (rel) selectedRelationship = rel;
+  currentScene = scene;
+  render(scene);
+}
+
+/* ─────────────────────────────────────────────
+   NO BUTTON LOGIC
+───────────────────────────────────────────── */
+let noLabel = '';
+
+function showNoButton(label) {
+  noLabel = label;
+  const btn = document.getElementById('no-btn');
+  btn.textContent = label;
+  btn.classList.add('visible');
+  isEscaping = true;
+  placeNoButtonRandom();
+
+  // Mobile: auto-move every 1.2s
+  noButtonInterval = setInterval(() => {
+    if (isEscaping) placeNoButtonRandom();
+  }, 1200);
+}
+
+function hideNoButton() {
+  isEscaping = false;
+  const btn = document.getElementById('no-btn');
+  btn.classList.remove('visible');
+  btn.style.left = '';
+  btn.style.top = '';
+  clearInterval(noButtonInterval);
+  clearTimeout(noButtonMoveTimeout);
+}
+
+function placeNoButtonRandom() {
+  const btn = document.getElementById('no-btn');
+  const W = window.innerWidth;
+  const H = window.innerHeight;
+  const bW = btn.offsetWidth || 120;
+  const bH = btn.offsetHeight || 44;
+
+  // Safe zone: keep away from bottom dialogue area and judge
+  const marginLeft = Math.min(W * 0.30, 200); // avoid judge
+  const marginBottom = Math.min(H * 0.32, 220); // avoid card
+
+  const x = marginLeft + Math.random() * (W - marginLeft - bW - 24);
+  const y = 60 + Math.random() * (H - 60 - marginBottom - bH);
+
+  btn.style.left = Math.round(x) + 'px';
+  btn.style.top  = Math.round(y) + 'px';
+}
+
+// Desktop: flee on mousemove near button
+document.addEventListener('mousemove', e => {
+  if (!isEscaping) return;
+  const btn = document.getElementById('no-btn');
+  const rect = btn.getBoundingClientRect();
+  const cx = rect.left + rect.width/2;
+  const cy = rect.top  + rect.height/2;
+  const dist = Math.hypot(e.clientX - cx, e.clientY - cy);
+  if (dist < 120) {
+    placeNoButtonRandom();
+    btn.classList.add('shake');
+    setTimeout(() => btn.classList.remove('shake'), 400);
+  }
+});
+
+// Mobile touch: flee on touchmove near button
+document.addEventListener('touchmove', e => {
+  if (!isEscaping) return;
+  const t = e.touches[0];
+  const btn = document.getElementById('no-btn');
+  const rect = btn.getBoundingClientRect();
+  const cx = rect.left + rect.width/2;
+  const cy = rect.top  + rect.height/2;
+  const dist = Math.hypot(t.clientX - cx, t.clientY - cy);
+  if (dist < 130) placeNoButtonRandom();
+}, { passive: true });
+
+function noButtonClicked() {
+  // If somehow clicked, just flee
+  placeNoButtonRandom();
+}
+
+/* ─────────────────────────────────────────────
+   POPUPS
+───────────────────────────────────────────── */
+function showPaymentPopup() {
+  document.getElementById('popup-payment').classList.remove('hidden');
+  spawnConfetti('confetti1');
+}
+function showGiftPopup() {
+  document.getElementById('popup-payment').classList.add('hidden');
+  document.getElementById('popup-gift').classList.remove('hidden');
+  spawnConfetti('confetti2');
+  setJudge('happy');
+}
+
+/* ─────────────────────────────────────────────
+   GAME FLOW
+───────────────────────────────────────────── */
+function startGame() {
+  document.getElementById('intro').classList.add('hidden');
+  document.getElementById('app').classList.remove('hidden');
+  currentScene = 'relationshipQuestion';
+  render('relationshipQuestion');
+}
+
+function resetGame() {
+  document.getElementById('popup-payment').classList.add('hidden');
+  document.getElementById('popup-gift').classList.add('hidden');
+  document.getElementById('app').classList.add('hidden');
+  hideNoButton();
+  setJudge('default');
+  document.getElementById('intro').classList.remove('hidden');
+}
+
+function closeGame() {
+  document.getElementById('popup-gift').classList.add('hidden');
+  document.getElementById('app').classList.add('hidden');
+  hideNoButton();
+  // Show a simple end screen reusing intro
+  document.getElementById('intro').classList.remove('hidden');
+  document.querySelector('.intro-card').innerHTML = `
+    <div class="intro-badge">🎉 Phiên tòa kết thúc</div>
+    <h1 class="intro-title">Cảm ơn bạn đã tham gia<br><span>Phiên Tòa 8/3</span></h1>
+    <p class="intro-sub">Chúc bạn ngày 8/3 vui vẻ, hạnh phúc! 🌸</p>
+    <div class="divider"></div>
+    <button class="btn-start" onclick="location.reload()">🔄 Chơi lại từ đầu</button>
+  `;
+  setJudge('happy');
+}
+</script>
+</body>
+</html>
